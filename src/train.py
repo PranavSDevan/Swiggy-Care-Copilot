@@ -82,7 +82,49 @@ Each row includes the full confusion matrix in actual-negative then actual-posit
 
 At INR 15 per false alarm and INR 120 per miss, choose {best}. Choosing on this holdout makes the minimum cost optimistic and requires independent validation.
 """
-    print(body,flush=True)
-    joblib.dump((models,rows,baseline,champ,body,best),'/tmp/trial.pkl')
+    l1=logistic(1).fit(x,y)[-1].coef_[0]
+    l2=models['Logistic'][-1].coef_[0]
+    forest=models['Forest']
+    top=pd.Series(forest.feature_importances_,index=x.columns).nlargest(10)
+    pi=permutation_importance(forest,z,w,n_repeats=10,random_state=42,scoring='roc_auc')
+    imp=pd.DataFrame({'impurity':top,'AUC drop':pd.Series(pi.importances_mean,index=x.columns)[top.index],'SD':pd.Series(pi.importances_std,index=x.columns)[top.index]})
+    weak=imp.index[imp['AUC drop']<=imp.SD].tolist()
+    body+=f"""
+## Regularization and interpretation
+With standardized inputs, liblinear and C=1, L1 has {sum(l1==0)} exact zeros versus {sum(l2==0)} for L2. L1 removes {', '.join(x.columns[l1==0])}.
+
+Untuned forest OOB accuracy = {forest.oob_score_:.6f}. Test permutation scores measure ROC AUC loss over ten shuffles for reporting only.
+
+{imp.to_markdown(floatfmt='.6f')}
+
+Delay and its ratio measure broken delivery promises, so a strong contribution is plausible. Restaurant scores may reflect service quality, while raw delivery time can duplicate information in delay.
+
+No clear independent signal (mean drop at most one shuffle SD) for {', '.join(weak) or 'none'}. Shared predictors can mask real effects. In the generator, raw time, distance and basket prices have no direct effect conditional on the actual risk drivers.
+"""
+    groups={}
+    for group in ['Metro','Tier-2']:
+        mask=z['city_tier_'+group].eq(1)
+        a=metrics(w[mask],p[mask],best)
+        groups[group]=dict(n=mask.sum(),positives=w[mask].sum(),flag_rate=(p[mask]>=best).mean(),recall=a['recall'],precision=a['precision'],FPR=a['FP']/(a['TN']+a['FP']))
+    fair=pd.DataFrame(groups).T
+    gap=(fair.iloc[0]-fair.iloc[1]).abs().iloc[2:]
+    fair.loc['Absolute gap']=gap
+    body+=f"""
+## City tier fairness at {best}
+{fair.fillna('—').to_markdown(floatfmt='.5f')}
+
+Indicative only given the small positive counts. Equalized odds involves recall and false positive rate. Precision is also shown. Using a provisional five percentage point tolerance, """+', '.join(f"{k} is {'acceptable' if v<=.05 else 'concerning'}" for k,v in gap.items())+'. Collect additional Tier-2 outcomes and try training-fold reweighting by tier and class, then reassess gaps on a fresh sample.\n'
+    path=Path('docs/modelling_report.md')
+    report(path,path.read_text(encoding='utf8').split('## Stratified split')[0].rstrip()+'\n'+body)
+    registry=[]
+    for version,name in [('v1',baseline),('v2',champ)]:
+        file=f'model_{version}.pkl'
+        joblib.dump(models[name],'models/'+file,compress=3)
+        params=models[name].get_params()
+        keys=['n_estimators','max_depth','min_samples_leaf','learning_rate','subsample','random_state','oob_score']
+        desc='StandardScaler, liblinear L2 C=1 seed 42' if name=='Logistic' else ', '.join(f'{k}={params[k]}' for k in keys if k in params)
+        registry.append([file,'data/processed/orders_model.csv',name,desc,rows[name]['AUC'],rows[name]['F1'],date.today()])
+    report('models/model_registry.md','# Model registry\n\n'+pd.DataFrame(registry,columns=['File','Data','Model','Parameters','AUC','F1 at 0.5','Date']).to_markdown(index=False,floatfmt='.6f')+'\n\nVersions can coincide when tuning fails to beat the best baseline. Decision threshold is applied at serving time.')
+
 if __name__=='__main__':
     train()
