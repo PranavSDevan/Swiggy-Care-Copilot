@@ -46,3 +46,10 @@ Keep the first identical observation to avoid weighting the same purchase twice.
 
 Keep all 4000 distinct orders from 1048 customers, with 427 requests (10.675%). Missing cells after cleaning = 0. The 1.5 IQR fences (-31.0, 705.0) INR flag 410 orders, including 8 at or above INR 4500. Removing all flags would disproportionately erase ordinary high spenders.
 
+
+## Features
+Distance bands in km are near [0,3], local (3,6], far (6,10] and outer above 10. They separate short hops from the long tail. Weekdays start at Monday 0. Negative delay denotes early arrival.
+
+Basic 0, Silver 1 and Gold 2 preserve increasing benefits. Alphabetical coding would place Gold below Silver and reverse their order.
+
+Fit supervised scaling inside each training fold so held-out distributions cannot set its mean or spread. Full-table cleaning statistics and customer segmentation do see all rows by design, a simplifying assumption that should be replaced by training-only fits before deployment.
