@@ -56,3 +56,25 @@ Unique orders before imputation. Missing observations are excluded per statistic
         stats['refund %']=stats.pop('mean')*100
         body+='\n'+stats.to_markdown(floatfmt='.3f')+'\n\n'
     report('docs/eda_findings.md',body)
+
+def clean_orders(df):
+    d=df.drop_duplicates().copy()
+    d['order_date']=pd.to_datetime(d.order_date,format='%d-%m-%Y')
+    for col in ['restaurant_rating','customer_age']:
+        d[col]=d[col].fillna(d[col].median())
+    d['is_high_value_order']=~d.order_value_inr.between(*fences(d.order_value_inr))
+    assert d.order_id.is_unique and not d.isna().any().any()
+    return d
+
+if __name__=='__main__':
+    raw=read_orders()
+    explore(raw.drop_duplicates())
+    d=clean_orders(raw)
+    assert len(d)==4000
+    d.to_csv(OUT/'orders_clean.csv',index=False)
+    report('docs/data_audit.md',audit_table(raw)+f"""
+## Cleaning decisions
+Keep the first identical observation to avoid weighting the same purchase twice. Parse day-month-year explicitly to avoid ambiguous dates. After deduplication, impute {raw.drop_duplicates().restaurant_rating.isna().sum()} ratings with the median ({d.restaurant_rating.median()}) to preserve the typical bounded score despite low extremes. Fill {raw.drop_duplicates().customer_age.isna().sum()} ages with the median ({d.customer_age.median()}) to avoid assigning an extreme age without evidence. Both choices compress variation.
+
+Keep all {len(d)} distinct orders from {d.customer_id.nunique()} customers, with {d.refund_requested.sum()} requests ({100*d.refund_requested.mean():.3f}%). Missing cells after cleaning = {d.isna().sum().sum()}. The 1.5 IQR fences {fences(d.order_value_inr)} INR flag {d.is_high_value_order.sum()} orders, including {sum(d.order_value_inr>=4500)} at or above INR 4500. Removing all flags would disproportionately erase ordinary high spenders.
+""")

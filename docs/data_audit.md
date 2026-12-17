@@ -41,3 +41,8 @@ Python 3.12.16, NumPy 2.3.5, pandas 2.2.3. Raw shape (4080, 21), 80 exact duplic
 | avg_order_value_inr  | 4080.00000 | 370.72034 | 184.17425 | 156.00000 | 262.00000 | 298.50000 | 355.00000 |  963.00000 |
 | refund_requested     | 4080.00000 |   0.10686 |   0.30898 |   0.00000 |   0.00000 |   0.00000 |   0.00000 |    1.00000 |
 
+## Cleaning decisions
+Keep the first identical observation to avoid weighting the same purchase twice. Parse day-month-year explicitly to avoid ambiguous dates. After deduplication, impute 165 ratings with the median (4.1) to preserve the typical bounded score despite low extremes. Fill 189 ages with the median (41.0) to avoid assigning an extreme age without evidence. Both choices compress variation.
+
+Keep all 4000 distinct orders from 1048 customers, with 427 requests (10.675%). Missing cells after cleaning = 0. The 1.5 IQR fences (-31.0, 705.0) INR flag 410 orders, including 8 at or above INR 4500. Removing all flags would disproportionately erase ordinary high spenders.
+
