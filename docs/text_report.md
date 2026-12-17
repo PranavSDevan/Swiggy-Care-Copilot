@@ -119,3 +119,5 @@ Loss goes from 1.54972 at epoch 10 to 0.08155 at epoch 100, showing the network 
 | TF-IDF  | T0177 | MY COLD COFFEE WAS NOT IN THE PACKAGE AT ALL, ALSO THE DELIVERY PARTNER IS TAKING FOREVER AND THE TRACKER IS STUCK order #ORD000288 @support #worstservice   | wrong_or_missing_item | late_delivery         | Secondary clause shifts the topic to late_delivery         |
 | TF-IDF  | T0744 | FOUND A HAIR IN MY BUTTER NAAN, THIS IS UNHYGIENIC, ALSO THE APP CRASHES EVERY TIME I OPEN THE CART                                                          | food_quality          | app_or_account        | Secondary clause shifts the topic to app_or_account        |
 | TF-IDF  | T0836 | kyc verification is stuck and I cannot continue, also the delivery partner is taking forever and the tracker is stuck                                        | app_or_account        | late_delivery         | Secondary clause shifts the topic to late_delivery         |
+
+Use the MLP for routing because it has higher macro-F1 on this test set. This permitted test-based choice biases the reported performance of the selected router. Validate on independent, non-templated messages before use.

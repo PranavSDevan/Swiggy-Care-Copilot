@@ -135,6 +135,20 @@ Loss goes from {losses[0][1]:.5f} at epoch 10 to {losses[-1][1]:.5f} at epoch 10
             cause='Secondary clause shifts the topic to '+names[pred[j]] if 'also' in text.lower() else 'Shared vocabulary obscures the primary intent'
             errors.setdefault(i,[model,t.ticket_id[i],text,names[y[i]],names[pred[j]],cause])
     body+='\n## Distinct errors, strongest model first\n'+pd.DataFrame(list(errors.values())[:8],columns=['model','ID','message','actual','predicted','likely cause']).to_markdown(index=False)
+    body+='\n\nUse the MLP for routing because it has higher macro-F1 on this test set. This permitted test-based choice biases the reported performance of the selected router. Validate on independent, non-templated messages before use.'
     report('docs/text_report.md',body)
 if __name__=='__main__':
     fit()
+
+@lru_cache(maxsize=1)
+def router():
+    m=network()
+    m.load_state_dict(torch.load('models/ticket_mlp_v1.pt',map_location='cpu',weights_only=True))
+    return m.eval(),joblib.load('models/ticket_tfidf_v1.pkl').classes_
+
+def classify_ticket(text):
+    net,classes=router()
+    with torch.no_grad():
+        x=torch.tensor(embed([' '.join(clean_text(text))]))
+        p=net(x).softmax(1)[0]
+    return str(classes[int(p.argmax())]),float(p.max())
