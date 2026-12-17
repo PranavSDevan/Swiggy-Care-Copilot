@@ -12,6 +12,9 @@ def build_prompt(query, chunks, history):
     template = Path("prompts/system_prompt.md").read_text(encoding="utf8")
     lines = []
     for c in chunks:
+        if c.get("insufficient"):
+            lines.append("INSUFFICIENT")
+            continue
         tag = str(c.get("id", c.get("source", "MEMORY"))).strip("[]")
         lines.append(f"[{tag}] " + " ".join(c["text"].split()))
     context = "\n".join(lines) or "INSUFFICIENT"

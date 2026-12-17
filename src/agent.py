@@ -10,7 +10,10 @@ from src.text import classify_ticket
 def run_agent(message, session):
     trace = []
     raw = message if isinstance(message, str) else ""
-    ids = re.findall(r"\b(?!orders?\b)ord[\w-]*", raw, re.I)
+    ids = re.findall(
+        r"\b(?!(?i:orders?|ordered|ordering)\b)(?:ORD[\w-]*|(?i:ord)(?=[\d-])[\w-]*)",
+        raw,
+    )
     category, confidence = classify_ticket(raw) if raw.strip() else (None, 0)
     state = dict(
         text=raw,
@@ -127,11 +130,8 @@ def run_agent(message, session):
         else:
             chunks = relevant + chunks
     if not chunks:
-        history["tool_results"] = trace
-    if chunks:
-        chunks.extend(
-            dict(id="MEMORY", text=json.dumps(t["observation"])) for t in trace
-        )
+        chunks.append(dict(id="MEMORY", text="", insufficient=True))
+    chunks.extend(dict(id="MEMORY", text=json.dumps(t["observation"])) for t in trace)
     answer = mock_llm(build_prompt(raw, chunks, history))
     return finish(answer, state["order_id"])
 
