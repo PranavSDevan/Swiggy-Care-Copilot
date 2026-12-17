@@ -66,3 +66,26 @@ Manual weights use natural logs without smoothing or vector normalization. Ticke
 ## Balance
 {t.category.value_counts().to_frame().to_markdown()}
 """
+
+def network():
+    return nn.Sequential(nn.Linear(384,64),nn.ReLU(),nn.Dropout(.3),nn.Linear(64,6))
+
+def evaluate(y,pred,names):
+    scores=classification_report(y,pred,output_dict=True,target_names=names,zero_division=0)
+    frame=pd.DataFrame(scores).T.loc[[*names,'macro avg'],['precision','recall','f1-score','support']]
+    cm=pd.DataFrame(confusion_matrix(y,pred),index=names,columns=names)
+    return frame['f1-score'],frame.to_markdown(floatfmt='.5f')+'\n\nActual rows, predicted columns\n\n'+cm.to_markdown()
+
+def fit():
+    from src.text import preprocess as processor
+    t=read_tickets()
+    docs=t.ticket_text.map(processor).tolist()
+    body=describe(t,docs)
+    names,y=np.unique(t.category,return_inverse=True)
+    train,test=train_test_split(np.arange(len(t)),test_size=.2,stratify=y,random_state=42)
+    linear=make_pipeline(TfidfVectorizer(preprocessor=processor),LogisticRegression(random_state=42,max_iter=1000))
+    linear.fit(t.ticket_text.iloc[train],names[y[train]])
+    joblib.dump(linear,'models/ticket_tfidf_v1.pkl')
+    a=np.searchsorted(names,linear.predict(t.ticket_text.iloc[test]))
+    fa,ra=evaluate(y[test],a,names)
+    body+='\n## TF-IDF logistic regression\n'+ra
