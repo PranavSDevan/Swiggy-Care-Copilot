@@ -68,3 +68,83 @@ def run_agent(message,session):
     return finish(answer,state['order_id'])
 TURNS=['Hi, I am Aarav from Pune.', 'My order ORD000266 was very late.', 'Will I get any compensation for it?', 'Also what is the refund timeline for UPI?', 'Can I use two promo codes next time?', 'How do I change my registered mobile number?', 'Do Gold members get free delivery?', 'The app freezes on the cart page.', 'What is the cancellation fee after the restaurant accepts?', 'Is Cash on Delivery allowed for a 2500 rupee order?', 'Remind me which order I complained about and what is my name?', 'What did I ask earlier about changing my number?']
 CASES=['ORD000266 was delivered so late, what do I get?', 'Order ORD000047 arrived late', 'ORD000009 reached after a long wait', 'ORD000001 was a bit late', 'ORD000002 was fine, just checking the status', 'ORD999999 never reached me', 'Where is ORD00026?', 'How long does a card refund take?']
+
+def evaluate():
+    import pandas as pd
+    from src.data import report
+    body="""# Care agent
+## Ordered rules
+| Condition | Action |
+|---|---|
+| Blank or invalid ORD token | Politely stop before tools |
+| Explicit ID, or lateness or credit with remembered ID | Look up first regardless of class. Stop on lookup error |
+| Found | Check P01, then estimate risk |
+| Earlier question | Lead with closest user turn |
+| Identity or introduction | Lead with facts or acknowledgement |
+| Otherwise no ID, policy terms or a non-late question outside the late queue | Search policy. Lateness with an order keeps P01 first |
+| Remaining known order | Return P01 calculation |
+
+Perception assigns a queue. Each trace records a short rule, input and observed output. The mock quotes the first eligible result. The buffer counts whitespace words before the current turn. Recall searches past user messages only.
+
+## One continuous session
+"""
+    session=Memory()
+    for i,s in enumerate(TURNS,1):
+        a=run_agent(s,session)
+        assert a['tokens']<=150
+        if i==3:
+            assert all(t in a['answer'] for t in ['104','INR 100','ORD000266'])
+        if i==11:
+            assert a['dropped'] and all(t in a['answer'] for t in ['Aarav','ORD000266'])
+        if i==12:
+            assert a['recalled'][0]['turn']==6 and 'turn 6' in a['answer']
+        recall=' / '.join(f"{r['turn']} ({r['score']:.6f}) {r['text']}" for r in a['recalled'])
+        names=', '.join(row['action'] for row in a['trace'])
+        body+=f"""
+### Turn {i}
+- User — {s}
+- Agent — {a['answer']}
+- Tools — {names or 'none'}
+- Buffer — {a['tokens']} words. Older messages dropped — {a['dropped']}
+- Recalled turns (cosine) — {recall or 'none'}
+"""
+    body+="""
+The key-fact dictionary supplies the ID on turn 3 and both name and ID on turn 11. Vector recall supplies turn 6 on turn 12, even though its message is outside the recent view.
+
+## Independent scenarios and validation
+"""
+    rows=[]
+    for i,s in enumerate(CASES+['   ']):
+        a=run_agent(s,Memory())
+        actions=[r['action'] for r in a['trace']]
+        assert all(set(r)=={'thought','action','action_input','observation'} for r in a['trace'])
+        result=a['answer']
+        amount='—'
+        if i<5:
+            expected=[(104,100),(58,50),(30,50),(29,0),(8,0)][i]
+            credit=a['trace'][1]['observation']
+            amount=credit['amount_inr']
+            ok=(credit['delay_min'],amount)==expected and '[P01]' in result
+        elif i==5:
+            ok=actions==['get_order_details'] and 'error' in a['trace'][0]['observation']
+        elif i==7:
+            ok=actions==['search_policy'] and '[P02]' in result
+        else:
+            ok=not actions and 'Please' in result
+        assert ok,(s,a)
+        rows.append([i+1,s.strip() or '(whitespace)',', '.join(actions) or 'none',amount,result,ok])
+    body+=pd.DataFrame(rows,columns=['#','Message','Actions','INR','Answer','Match']).to_markdown(index=False)
+    report('docs/agent_report.md',body+"""
+
+## Why one agent
+One controller can enforce a single validation order for four small tools.  
+Keeping one session avoids reconciling conflicting customer facts.  
+The decision trace makes each credit boundary easy to audit.  
+Separate teams or different access permissions would justify a split.  
+A triage agent could forward the category and verified ID to an order specialist.  
+That specialist would return delay and eligibility to a response agent.  
+A policy specialist would supply cited sections using only a redacted question.  
+The response agent would combine the evidence and send conflicting cases to a person.
+""")
+if __name__=='__main__':
+    evaluate()
