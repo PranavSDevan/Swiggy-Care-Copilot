@@ -20,3 +20,26 @@ def matrix(d):
 def split():
     d=read_orders(OUT/'orders_model.csv')
     return train_test_split(matrix(d),d.refund_requested,test_size=.2,stratify=d.refund_requested,random_state=42)
+
+def metrics(y,p,t=.5):
+    pred=p>=t
+    tn,fp,fn,tp=confusion_matrix(y,pred,labels=[0,1]).ravel()
+    pr,rec,f,_=precision_recall_fscore_support(y,pred,average='binary',zero_division=0)
+    return dict(TN=tn,FP=fp,FN=fn,TP=tp,precision=pr,recall=rec,F1=f)
+
+def logistic(l1=0):
+    return make_pipeline(StandardScaler(),LogisticRegression(solver='liblinear',l1_ratio=l1,C=1,random_state=42,max_iter=2000))
+
+def table(rows):
+    return pd.DataFrame(rows).to_markdown(floatfmt='.6f')
+
+def train():
+    x,z,y,w=split()
+    counts=pd.DataFrame({'train':y.value_counts(),'test':w.value_counts()})
+    body=f"""
+## Stratified split
+{counts.to_markdown()}
+
+Always declining to flag gives {(w==0).mean():.3%} accuracy. The negative class dominates the sample. This rule misses every refund despite its high accuracy.
+"""
+    models={'Logistic':logistic()}
