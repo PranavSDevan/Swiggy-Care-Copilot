@@ -2,7 +2,7 @@
 Start with `python -m uvicorn app:app --host 127.0.0.1 --port 8000` in a fresh process. In a second terminal run `python -m src.verify`. Times include local HTTP and JSON decoding. The first triage request includes encoder loading.
 
 ## POST /predict-risk · 1
-HTTP 200, 73.775 ms
+HTTP 200, 63.523 ms
 
 Request
 ```json
@@ -40,7 +40,7 @@ Response
 ```
 
 ## POST /predict-risk · 2
-HTTP 200, 32.421 ms
+HTTP 200, 30.994 ms
 
 Request
 ```json
@@ -78,7 +78,7 @@ Response
 ```
 
 ## POST /predict-risk · 3
-HTTP 422, 8.380 ms
+HTTP 422, 2.653 ms
 
 Request
 ```json
@@ -127,7 +127,7 @@ Response
 ```
 
 ## POST /triage · 1
-HTTP 200, 4028.863 ms
+HTTP 200, 4254.964 ms
 
 Request
 ```json
@@ -144,7 +144,7 @@ Response
 ```
 
 ## POST /triage · 2
-HTTP 200, 38.728 ms
+HTTP 200, 62.921 ms
 
 Request
 ```json
@@ -161,7 +161,7 @@ Response
 ```
 
 ## POST /triage · 3
-HTTP 422, 3.151 ms
+HTTP 422, 4.320 ms
 
 Request
 ```json
@@ -190,7 +190,7 @@ Response
 ```
 
 ## POST /ask · 1
-HTTP 200, 73.613 ms
+HTTP 200, 286.458 ms
 
 Request
 ```json
@@ -249,7 +249,7 @@ Response
 ```
 
 ## POST /ask · 2
-HTTP 200, 60.285 ms
+HTTP 200, 90.704 ms
 
 Request
 ```json
@@ -308,7 +308,7 @@ Response
 ```
 
 ## POST /ask · 3
-HTTP 422, 2.617 ms
+HTTP 422, 3.986 ms
 
 Request
 ```json
@@ -340,8 +340,8 @@ Response
 ## Warm prediction benchmark
 | Mode | Orders | Total ms | Mean ms per order |
 |---|---:|---:|---:|
-| Single | 100 | 2262.8455 | 22.628455 |
-| Batch including CSV I/O | 4000 | 59.6051 | 0.014901 |
+| Single | 100 | 2125.4099 | 21.254099 |
+| Batch including CSV I/O | 4000 | 171.1814 | 0.042795 |
 
 Maximum absolute difference across 100 original in-memory probabilities = 0.000e+00. CSV round trip over all rows = 1.110e-16.
 
