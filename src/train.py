@@ -43,3 +43,10 @@ def train():
 Always declining to flag gives {(w==0).mean():.3%} accuracy. The negative class dominates the sample. This rule misses every refund despite its high accuracy.
 """
     models={'Logistic':logistic()}
+    cv=StratifiedKFold(5,shuffle=True,random_state=42)
+    models.update(Forest=RandomForestClassifier(n_estimators=100,random_state=42,oob_score=True),XGB=XGBClassifier(n_estimators=100,random_state=42,n_jobs=1))
+    scores={}
+    for name,m in models.items():
+        scores[name]=cross_val_score(m,x,y,cv=cv,scoring='roc_auc')
+        m.fit(x,y)
+    baseline=max(scores,key=lambda n:scores[n].mean())
