@@ -93,4 +93,3 @@ For grading this Git snapshot includes code, prompts, pinned requirements, repor
 ## Local checks
 Run `python -m src.checks` after building the artifacts. Use the JSON examples in docs/api_log.md with GET /health, POST /predict-risk, POST /triage or POST /ask. A fresh session_id starts a new conversation. The optional interactive API reference is at /docs on the local server.
 
-This project was built with AI assistance using the supplied synthetic generator and assessment brief. The commits record a single work session.
